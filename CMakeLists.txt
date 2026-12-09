@@ -5,13 +5,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(USE_WAYLAND ON CACHE BOOL "" FORCE)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(raylib REQUIRED)
 
-add_executable(game
-    src/game.cpp
-    src/Entities/GameActor.cpp
-)
+find_package(raylib CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
 
-target_include_directories(game PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(game PRIVATE raylib)
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp")
+
+add_executable(game Main.cpp ${SOURCES})
+
+target_include_directories(game PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+target_link_libraries(game PRIVATE raylib nlohmann_json::nlohmann_json)
 target_compile_features(game PRIVATE cxx_std_23)

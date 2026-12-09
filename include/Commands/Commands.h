@@ -1,13 +1,14 @@
 #include "Entities/GameActor.h"
+#include <print>
 #pragma once
 
 class Command {
 public:
-  virtual ~Command() {}
-  virtual void execute() = 0;
+  virtual ~Command() {};
+  virtual void execute(){};
 };
 
 class JumpCommand : public Command {
 public:
-  virtual void execute(GameActor& actor) override { actor.jump()};
+  void execute() override;
 };

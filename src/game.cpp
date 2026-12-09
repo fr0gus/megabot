@@ -1,100 +1,220 @@
 #include "game.h"
+#include "Component/Component.h"
+#include "Component/SpriteComponent.h"
+#include "Entities/GameActor.h"
+#include "Entities/Player.h"
+#include "nlohmann/json.hpp"
 #include "raylib.h"
+#include <algorithm>
+#include <cstdio>
+#include <fstream>
 #include <print>
+#include <vector>
 
-namespace Mega {
+using namespace nlohmann;
 
-#define MAX_FRAME_SPEED 15
-#define MIN_FRAME_SPEED 1
+Game::Game()
+    : mIsRunning(true),
+      mUpdatingActos(false) {}
 
-void Game::Init() {
+bool Game::Init() {
+  InitWindow(1024, 768, "MegaClone");
 
-  screenWidth = 800;
-  screenHeight = 450;
+  if (!IsWindowReady()) {
+    TraceLog(LOG_ERROR, "Unable to initialize Window");
+    return false;
+  }
 
-  InitWindow(screenWidth, screenHeight, "game");
-
-  zero_idle = LoadTexture("assets/zero_idle.png");
-
-  frameWidth = zero_idle.width / 6;
-  frameHeight = zero_idle.height;
-
-  sourceRec = {0.0f, 0.0f, float(frameWidth), float(frameHeight)};
-
-  destRec = {screenWidth / 2.0f, screenHeight / 2.0f, frameWidth * 2.0f,
-             frameHeight * 2.0f};
-
-  origin = {float(frameWidth), float(frameHeight)};
-  rotation = 0;
-
-  SetTargetFPS(gameFps); // Magic Number, fix
+  SetTargetFPS(60);
+  LoadData();
+  return true;
 }
 
-void Game::Shutdown() {
-  CloseWindow();
-  std::println("Closed");
+void Game::RunLoop() {
+  float lag = 0.0f;
+  while (mIsRunning) {
+    float deltaTime = GetFrameTime();
+    deltaTime = std::min(deltaTime, 0.05f);
+    lag += deltaTime;
+    ProcessInput();
+
+    while (lag >= SECONDS_PER_UPDATE) {
+      UpdateGame(SECONDS_PER_UPDATE);
+      lag -= SECONDS_PER_UPDATE;
+    }
+
+    Render();
+  }
 }
 
-void Game::Update(float deltaTime) {
-  frameCounter++;
-  //
-  // Magic number
-  if (frameCounter >= (gameFps / framesSpeed)) {
-    frameCounter = 0;
-    currentFrame++;
-
-    if (currentFrame > 5)
-      currentFrame = 0;
-    sourceRec.x = currentFrame * frameWidth;
+void Game::ProcessInput() {
+  if (WindowShouldClose()) {
+    mIsRunning = false;
   }
 
   if (IsKeyPressed(KEY_RIGHT))
-    framesSpeed++;
+    std::println("RIGHT");
   else if (IsKeyPressed(KEY_LEFT))
-    framesSpeed--;
-
-  if (framesSpeed > MAX_FRAME_SPEED)
-    framesSpeed = MAX_FRAME_SPEED;
-  else if (framesSpeed < MIN_FRAME_SPEED)
-    framesSpeed = MIN_FRAME_SPEED;
-  //---------------------------------------------------------------------
+    std::println("LEFT");
 }
 
-void Game::Draw() {
+void Game::UpdateGame(float deltaTime) {
+  mUpdatingActos = true;
+
+  for (auto actor : mActors) {
+    actor->Update(deltaTime);
+  }
+
+  mUpdatingActos = false;
+
+  for (auto pending : mPendingActors) {
+    mActors.emplace_back(pending);
+  }
+
+  mPendingActors.clear();
+
+  std::vector<GameActor *> deadActors;
+
+  for (auto actor : mActors) {
+    if (actor->GetState() == GameActor::EDead) {
+      deadActors.emplace_back(actor);
+    }
+  }
+
+  for (auto actor : deadActors) {
+    delete actor;
+  }
+}
+
+void Game::Render() {
   BeginDrawing();
 
   ClearBackground(DARKGRAY);
 
-  DrawTexture(zero_idle, 15, 40, WHITE);
-
-  DrawRectangleLines(15, 40, zero_idle.width, zero_idle.height, LIME);
-  DrawRectangleLines(15 + (int)sourceRec.x, 40 + (int)sourceRec.y,
-                     (int)sourceRec.width, (int)sourceRec.height, RED);
-  DrawTexturePro(zero_idle, sourceRec, destRec, origin, float(rotation), WHITE);
-
-  DrawLine(int(destRec.x), 0, int(destRec.x), screenHeight,
-           Color{39, 245, 187, 255});
-  DrawLine(0, int(destRec.y), screenWidth, int(destRec.y),
-           Color{39, 245, 187, 255});
+  for (auto sprite : mSprites) {
+    sprite->Draw();
+  }
 
   EndDrawing();
 }
 
-}; // namespace Mega
+void Game::LoadData() {
+  mPlayer = new Player(this);
+  mPlayer->SetPosition(Vector2(300.0f, 384.0f));
+  mPlayer->SetScale(1.5f);
+}
 
-using namespace Mega;
-int main(int argc, char *argv[]) {
-  Game game{};
+void Game::UnloadData() {
 
-  game.Init();
-
-  while (!WindowShouldClose()) {
-    float deltaTime = GetFrameTime();
-
-    game.Update(deltaTime);
-    game.Draw();
+  // Delete all actors, need different style loop because ~GameActors calls
+  // RemoveActor()
+  while (!mActors.empty()) {
+    delete mActors.back();
   }
 
-  game.Shutdown();
-  return 0;
+  for (auto i : mTextures) {
+    UnloadTexture(i.second);
+  }
+  mTextures.clear();
+}
+
+Texture2D *Game::GetTexture(const std::string &fileName) {
+  auto iter = mTextures.find(fileName);
+  if (iter != mTextures.end()) {
+    return &iter->second;
+  } else {
+    Texture2D texture = LoadTexture(fileName.c_str());
+    if (texture.id <= 0) {
+      TraceLog(LOG_ERROR, "%s : Failed to load texture: %s",
+               GetWorkingDirectory(), fileName.c_str());
+      return nullptr;
+    }
+
+    auto [insertedIt, success] = mTextures.emplace(fileName, texture);
+    return &insertedIt->second;
+  }
+}
+
+SpriteSheetMap *Game::GetSpriteSheet(Texture2D *texture,
+                                     const std::string &fileName) {
+  auto iter = mSpriteSheets.find(texture);
+
+  if (iter != mSpriteSheets.end()) {
+    return &iter->second;
+  }
+
+  std::ifstream f(fileName);
+  if (!f.is_open()) {
+    TraceLog(LOG_ERROR, "Failed to open json");
+    return nullptr;
+  }
+  json data = json::parse(f);
+
+  SpriteSheetMap map;
+  for (auto i : data["meta"]["frameTags"]) {
+    std::vector<Rectangle> animation;
+    for (auto j = i["from"].get<int>(); j <= i["to"].get<int>(); ++j) {
+      json frame_data = data["frames"][j]["frame"];
+
+      animation.emplace_back(frame_data["x"], frame_data["y"], frame_data["w"],
+                             frame_data["h"]);
+    }
+
+    map.emplace(i["name"], animation);
+    // TODO add check for successful insert
+  }
+  auto [insertedIt, success] = mSpriteSheets.emplace(texture, std::move(map));
+  for (const auto [key, value] : mSpriteSheets) {
+    TraceLog(LOG_INFO, "Key:%s", key);
+  }
+
+  return &insertedIt->second;
+}
+
+void Game::Shutdown() {
+  UnloadData();
+  CloseWindow();
+  std::println("Closed");
+}
+
+void Game::AddActor(GameActor *actor) {
+  if (mUpdatingActos) {
+    mPendingActors.emplace_back(actor);
+  } else {
+    mActors.emplace_back(actor);
+  }
+}
+
+void Game::RemoveActor(GameActor *actor) {
+  auto it = std::find(mPendingActors.begin(), mPendingActors.end(), actor);
+
+  if (it != mPendingActors.end()) {
+    std::iter_swap(it, mPendingActors.end() - 1);
+    mPendingActors.pop_back();
+  }
+
+  it = std::find(mActors.begin(), mActors.end(), actor);
+
+  if (it != mActors.end()) {
+    std::iter_swap(it, mActors.end() - 1);
+    mActors.pop_back();
+  }
+}
+
+void Game::AddSprite(SpriteComponent *sprite) {
+  int myDrawOrder = sprite->GetDrawOrder();
+  auto it = mSprites.begin();
+
+  for (; it != mSprites.end(); ++it) {
+    if (myDrawOrder < (*it)->GetDrawOrder()) {
+      break;
+    }
+  }
+
+  mSprites.insert(it, sprite);
+}
+
+void Game::RemoveSprite(SpriteComponent *sprite) {
+  auto it = std::find(mSprites.begin(), mSprites.end(), sprite);
+  mSprites.erase(it);
 }
