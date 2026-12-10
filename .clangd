@@ -1,3 +1,0 @@
-CompileFlags:
-  Add: [--std=c++23]
-  Remove: [-fmodule-ts, -fmodules-ts, -fmodule-mapper*, -fdeps-format*]
