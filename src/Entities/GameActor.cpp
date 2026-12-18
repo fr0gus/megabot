@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <raylib.h>
 
-GameActor::GameActor(Game *game)
+GameActor::GameActor(Game* game)
     : mState(EActive),
       mPosition({0.0f, 0.0f}),
       mRotation(0.0f),
@@ -39,7 +39,15 @@ void GameActor::UpdateComponents(float deltaTime) {
 
 void GameActor::UpdateActor(float deltaTime) {}
 
-void GameActor::AddComponent(Component *component) {
+void GameActor::ProcessInput() {
+  if (mState == EActive) {
+    for (auto comp : mComponents) {
+      comp->ProcessInput();
+    }
+  }
+}
+
+void GameActor::AddComponent(Component* component) {
   // Find the insertion point in the sorted vector
   // (The first element with a order higher than me)
   int myOrder = component->GetUpdateOrder();
@@ -53,7 +61,7 @@ void GameActor::AddComponent(Component *component) {
   mComponents.insert(iter, component);
 }
 
-void GameActor::RemoveComponent(Component *component) {
+void GameActor::RemoveComponent(Component* component) {
   auto iter = std::find(mComponents.begin(), mComponents.end(), component);
   if (iter != mComponents.end()) {
     mComponents.erase(iter);

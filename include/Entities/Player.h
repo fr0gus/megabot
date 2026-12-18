@@ -5,14 +5,14 @@
 
 class Player : public GameActor {
 public:
-  Player(class Game *game);
+  Player(class Game* game);
   void UpdateActor(float deltaTime) override;
-  void ProcessKeyboard(std::uint8_t key);
+  void ActorInput() override;
   float GetRightSpeed() const { return mRightSpeed; }
   float GetDownSpeed() const { return mRightSpeed; }
 
 private:
-  class AnimSpriteComponent *mAnimSprite{nullptr};
+  class AnimSpriteComponent* mAnimSprite{nullptr};
   float mRightSpeed;
   float mDownSpeed;
 };

@@ -1,4 +1,5 @@
 #include "game.h"
+#include "Component/BGSpriteComponent.h"
 #include "Component/Component.h"
 #include "Component/SpriteComponent.h"
 #include "Entities/GameActor.h"
@@ -18,7 +19,7 @@ Game::Game()
       mUpdatingActos(false) {}
 
 bool Game::Init() {
-  InitWindow(1024, 768, "MegaClone");
+  InitWindow(1920, 1080, "MegaClone");
 
   if (!IsWindowReady()) {
     TraceLog(LOG_ERROR, "Unable to initialize Window");
@@ -51,11 +52,6 @@ void Game::ProcessInput() {
   if (WindowShouldClose()) {
     mIsRunning = false;
   }
-
-  if (IsKeyPressed(KEY_RIGHT))
-    std::println("RIGHT");
-  else if (IsKeyPressed(KEY_LEFT))
-    std::println("LEFT");
 }
 
 void Game::UpdateGame(float deltaTime) {
@@ -73,7 +69,7 @@ void Game::UpdateGame(float deltaTime) {
 
   mPendingActors.clear();
 
-  std::vector<GameActor *> deadActors;
+  std::vector<GameActor*> deadActors;
 
   for (auto actor : mActors) {
     if (actor->GetState() == GameActor::EDead) {
@@ -101,7 +97,24 @@ void Game::Render() {
 void Game::LoadData() {
   mPlayer = new Player(this);
   mPlayer->SetPosition(Vector2(300.0f, 384.0f));
-  mPlayer->SetScale(1.5f);
+  int virtualHeight = 270;
+  mPlayer->SetScale(GetScreenHeight() / virtualHeight);
+
+  GameActor* temp = new GameActor(this);
+  BGSpriteComponent* bg = new BGSpriteComponent(temp);
+
+  bg->SetTexture(GetTexture("assets/lab_bg/lab_far.png"));
+  bg->SetScrollSpeed(10.0f);
+
+  bg = new BGSpriteComponent(temp);
+  bg->SetTexture(GetTexture("assets/lab_bg/lab_mid.png"));
+  bg->SetPosition({bg->GetPosition().x, bg->GetPosition().y - 40});
+  bg->SetScrollSpeed(30.0f);
+
+  bg = new BGSpriteComponent(temp);
+  bg->SetTexture(GetTexture("assets/lab_bg/lab_mid.png"));
+  bg->SetPosition({bg->GetPosition().x, bg->GetPosition().y - 32});
+  bg->SetScrollSpeed(50.0f);
 }
 
 void Game::UnloadData() {
@@ -118,7 +131,7 @@ void Game::UnloadData() {
   mTextures.clear();
 }
 
-Texture2D *Game::GetTexture(const std::string &fileName) {
+Texture2D* Game::GetTexture(const std::string& fileName) {
   auto iter = mTextures.find(fileName);
   if (iter != mTextures.end()) {
     return &iter->second;
@@ -135,8 +148,8 @@ Texture2D *Game::GetTexture(const std::string &fileName) {
   }
 }
 
-SpriteSheetMap *Game::GetSpriteSheet(Texture2D *texture,
-                                     const std::string &fileName) {
+SpriteSheetMap* Game::GetSpriteSheet(Texture2D* texture,
+                                     const std::string& fileName) {
   auto iter = mSpriteSheets.find(texture);
 
   if (iter != mSpriteSheets.end()) {
@@ -161,7 +174,7 @@ SpriteSheetMap *Game::GetSpriteSheet(Texture2D *texture,
     }
 
     map.emplace(i["name"], animation);
-    // TODO add check for successful insert
+    // TODO add check for successful insertgame
   }
   auto [insertedIt, success] = mSpriteSheets.emplace(texture, std::move(map));
   for (const auto [key, value] : mSpriteSheets) {
@@ -177,7 +190,7 @@ void Game::Shutdown() {
   std::println("Closed");
 }
 
-void Game::AddActor(GameActor *actor) {
+void Game::AddActor(GameActor* actor) {
   if (mUpdatingActos) {
     mPendingActors.emplace_back(actor);
   } else {
@@ -185,7 +198,7 @@ void Game::AddActor(GameActor *actor) {
   }
 }
 
-void Game::RemoveActor(GameActor *actor) {
+void Game::RemoveActor(GameActor* actor) {
   auto it = std::find(mPendingActors.begin(), mPendingActors.end(), actor);
 
   if (it != mPendingActors.end()) {
@@ -201,7 +214,7 @@ void Game::RemoveActor(GameActor *actor) {
   }
 }
 
-void Game::AddSprite(SpriteComponent *sprite) {
+void Game::AddSprite(SpriteComponent* sprite) {
   int myDrawOrder = sprite->GetDrawOrder();
   auto it = mSprites.begin();
 
@@ -214,7 +227,7 @@ void Game::AddSprite(SpriteComponent *sprite) {
   mSprites.insert(it, sprite);
 }
 
-void Game::RemoveSprite(SpriteComponent *sprite) {
+void Game::RemoveSprite(SpriteComponent* sprite) {
   auto it = std::find(mSprites.begin(), mSprites.end(), sprite);
   mSprites.erase(it);
 }

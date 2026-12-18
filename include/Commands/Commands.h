@@ -5,7 +5,8 @@
 class Command {
 public:
   virtual ~Command() {};
-  virtual void execute(){};
+  virtual void execute() {};
+  virtual void ProcessInput() {};
 };
 
 class JumpCommand : public Command {

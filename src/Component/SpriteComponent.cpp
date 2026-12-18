@@ -7,19 +7,14 @@
 SpriteComponent::SpriteComponent(GameActor *owner, int drawOrder)
     : Component(owner),
       mTexture{0},
-      mDrawOrder(drawOrder),
-      mSource(0) {
+      mDrawOrder(drawOrder) {
 
   mOwner->GetGame()->AddSprite(this);
 }
 
 SpriteComponent::~SpriteComponent() { mOwner->GetGame()->RemoveSprite(this); }
 
-void SpriteComponent::SetTexture(Texture2D *texture) {
-  mTexture = texture;
-  mSource = {0, 0, static_cast<float>(texture->width),
-             static_cast<float>(texture->height)};
-}
+void SpriteComponent::SetTexture(Texture2D *texture) { mTexture = texture; }
 
 void SpriteComponent::Draw() {
   if (!mTexture) {
@@ -36,6 +31,8 @@ void SpriteComponent::Draw() {
   Vector2 origin{static_cast<float>(destRec.width / 2),
                  static_cast<float>(destRec.height / 2)};
 
-  DrawTexturePro(*mTexture, mSource, destRec, origin, mOwner->GetRotation(),
-                 WHITE);
+  DrawTexturePro(
+      *mTexture,
+      (Rectangle){0.0f, 0.0f, (float)mTexture->width, (float)mTexture->height},
+      destRec, origin, mOwner->GetRotation(), WHITE);
 }

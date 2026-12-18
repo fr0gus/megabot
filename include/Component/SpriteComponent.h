@@ -14,6 +14,5 @@ public:
 
 protected:
   Texture2D *mTexture;
-  Rectangle mSource;
   int mDrawOrder;
 };
